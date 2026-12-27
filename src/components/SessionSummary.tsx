@@ -1,14 +1,19 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   BarChart3,
   CheckCircle2,
   Lightbulb,
   RotateCcw,
+  SlidersHorizontal,
+  Target,
   Trophy,
   XCircle,
 } from "lucide-react";
+import { useAudio } from "./AudioProvider";
+import { useProgress } from "@/hooks/useProgress";
 
 export interface SessionResultItem {
   id: string;
@@ -23,6 +28,7 @@ interface SessionSummaryProps {
   results: SessionResultItem[];
   onRetryAll: () => void;
   onRetryMistakes: () => void;
+  onChangeSettings?: () => void;
 }
 
 export function SessionSummary({
@@ -30,7 +36,19 @@ export function SessionSummary({
   results,
   onRetryAll,
   onRetryMistakes,
+  onChangeSettings,
 }: SessionSummaryProps) {
+  const { playSound } = useAudio();
+  const { dailyGoalProgress } = useProgress();
+  const playedRef = useRef(false);
+
+  useEffect(() => {
+    if (!playedRef.current) {
+      playedRef.current = true;
+      playSound("complete");
+    }
+  }, [playSound]);
+
   const total = results.length;
   const correctCount = results.filter((item) => item.isCorrect).length;
   const wrongItems = results.filter((item) => !item.isCorrect);
@@ -85,6 +103,36 @@ export function SessionSummary({
             </div>
           </div>
         </div>
+
+        {/* Daily Goal Progress Bar */}
+        <div className="surface-subtle mt-4 w-full rounded-2xl p-4 text-left">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold">
+            <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
+              <Target size={14} className="text-indigo-500" />
+              เป้าหมายวันนี้
+            </span>
+            <span
+              className={
+                dailyGoalProgress.completed
+                  ? "font-extrabold text-emerald-600 dark:text-emerald-400"
+                  : "font-extrabold text-indigo-600 dark:text-indigo-400"
+              }
+            >
+              {dailyGoalProgress.todayCount} / {dailyGoalProgress.goal} ข้อ
+              {dailyGoalProgress.completed ? " · ครบเป้าแล้ว!" : ""}
+            </span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                dailyGoalProgress.completed
+                  ? "bg-emerald-500"
+                  : "bg-gradient-to-r from-indigo-500 to-teal-500"
+              }`}
+              style={{ width: `${dailyGoalProgress.pct}%` }}
+            />
+          </div>
+        </div>
       </div>
 
       {wrongItems.length > 0 && (
@@ -137,6 +185,16 @@ export function SessionSummary({
           <RotateCcw size={16} />
           เริ่มรอบใหม่ (สุ่มลำดับ)
         </button>
+        {onChangeSettings && (
+          <button
+            type="button"
+            onClick={onChangeSettings}
+            className="inline-flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <SlidersHorizontal size={16} />
+            เปลี่ยนการตั้งค่า
+          </button>
+        )}
         <Link
           href="/progress"
           className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"

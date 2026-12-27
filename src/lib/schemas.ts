@@ -26,6 +26,16 @@ export const authFormSchema = z.object({
     .max(128, "รหัสผ่านยาวเกินกำหนด"),
 });
 
+export const DAILY_GOAL_OPTIONS = [5, 10, 15, 20] as const;
+
+export const dailyGoalSchema = z.union([
+  z.literal(5),
+  z.literal(10),
+  z.literal(15),
+  z.literal(20),
+]);
+
 export type Attempt = z.infer<typeof attemptSchema>;
 export type StreakData = z.infer<typeof streakSchema>;
+export type DailyGoal = z.infer<typeof dailyGoalSchema>;
 export type AuthFormValues = z.infer<typeof authFormSchema>;

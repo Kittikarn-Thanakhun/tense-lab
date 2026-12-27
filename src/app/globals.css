@@ -97,6 +97,42 @@ body {
   border: 1px solid var(--border);
 }
 
+/* Modern EdTech Decorative Surfaces */
+.bg-dot-grid {
+  background-image: radial-gradient(
+    rgba(99, 102, 241, 0.14) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+}
+
+.dark .bg-dot-grid {
+  background-image: radial-gradient(
+    rgba(129, 140, 248, 0.14) 1px,
+    transparent 1px
+  );
+}
+
+.bg-hero-mesh {
+  background-image:
+    radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.16) 0px, transparent 52%),
+    radial-gradient(at 100% 10%, rgba(20, 184, 166, 0.15) 0px, transparent 48%),
+    radial-gradient(at 55% 100%, rgba(168, 85, 247, 0.12) 0px, transparent 52%);
+}
+
+.dark .bg-hero-mesh {
+  background-image:
+    radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.24) 0px, transparent 52%),
+    radial-gradient(at 100% 10%, rgba(20, 184, 166, 0.16) 0px, transparent 48%),
+    radial-gradient(at 55% 100%, rgba(139, 92, 246, 0.16) 0px, transparent 52%);
+}
+
+.interactive-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  @apply rounded-2xl shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md;
+}
+
 /* Smooth Animations */
 @keyframes fade-in-up {
   from {
@@ -120,12 +156,26 @@ body {
   }
 }
 
+@keyframes float-gentle {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
 .animate-fade-in-up {
   animation: fade-in-up 0.28s ease-out both;
 }
 
 .animate-pop-in {
   animation: pop-in 0.18s ease-out both;
+}
+
+.animate-float-gentle {
+  animation: float-gentle 4.5s ease-in-out infinite;
 }
 
 /* Focus ring consistency */
@@ -136,7 +186,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in-up,
-  .animate-pop-in {
+  .animate-pop-in,
+  .animate-float-gentle {
     animation: none;
   }
   html,

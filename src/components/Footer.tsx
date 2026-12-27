@@ -53,7 +53,7 @@ export function Footer() {
               เรียงประโยค
             </Link>
             <Link href="/guide" className="hover:text-indigo-600 dark:hover:text-indigo-400">
-              สรุปสูตร 8 Tense
+              สรุปสูตร 12 Tense
             </Link>
             <Link href="/progress" className="hover:text-indigo-600 dark:hover:text-indigo-400">
               สถิติ

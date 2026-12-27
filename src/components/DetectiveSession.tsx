@@ -1,30 +1,101 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
-  Filter,
   Lightbulb,
   RotateCcw,
   Shuffle,
+  SlidersHorizontal,
+  Sparkles,
   XCircle,
 } from "lucide-react";
 import { detectiveQuestions } from "@/data/detectiveQuestions";
-import { getTense, safeGetTense, tenses } from "@/data/tenses";
-import { DetectiveQuestion, VerbForm } from "@/types/grammar";
+import {
+  ALL_TENSE_IDS,
+  STANDARD_12_TENSE_IDS,
+  difficultyMeta,
+  getTense,
+  getTensesByTimeGroup,
+  safeGetTense,
+  tenseTimeGroups,
+  timeGroupMeta,
+} from "@/data/tenses";
+import { DetectiveQuestion, TenseId, VerbForm } from "@/types/grammar";
 import { useProgress } from "@/hooks/useProgress";
-import { cn, shuffle, tokenizeSentence } from "@/lib/utils";
+import { useAudio } from "@/components/AudioProvider";
+import { cn, seededShuffle, shuffle, tokenizeSentence } from "@/lib/utils";
 import { FormulaBadge } from "./FormulaBadge";
+import { PracticeConfig, PracticeSetup } from "./PracticeSetup";
+import { SpeakButton } from "./SpeakButton";
 import { SessionResultItem, SessionSummary } from "./SessionSummary";
 
 const VERB_FORMS: VerbForm[] = ["V1", "V2", "V3", "V-ing"];
-const ROUND_SIZES = [8, 12, 0] as const; // 0 = ทั้งหมด
+const VERB_FORM_KEYS = ["Q", "W", "E", "R"] as const;
+
+const DIFFICULTY_LABEL: Record<PracticeConfig["difficulty"], string> = {
+  easy: "ง่าย",
+  medium: "กลาง",
+  hard: "ยาก",
+  mixed: "ผสมทุกระดับ",
+};
 
 interface DetectiveSessionProps {
   tenseFilter?: string;
   initialMode?: "all" | "mistakes";
+}
+
+function buildInitialConfig(
+  tenseFilter?: string,
+  initialMode: "all" | "mistakes" = "all",
+): PracticeConfig {
+  const validTense = tenseFilter ? safeGetTense(tenseFilter) : undefined;
+  if (initialMode === "mistakes") {
+    return {
+      difficulty: "mixed",
+      selectedTenses: ALL_TENSE_IDS,
+      mistakesOnly: true,
+      roundSize: 0,
+      shuffleOrder: true,
+    };
+  }
+  if (validTense) {
+    return {
+      difficulty: "mixed",
+      selectedTenses: [validTense.id],
+      mistakesOnly: false,
+      roundSize: 0,
+      shuffleOrder: false,
+    };
+  }
+  return {
+    difficulty: "medium",
+    selectedTenses: STANDARD_12_TENSE_IDS,
+    mistakesOnly: false,
+    roundSize: 12,
+    shuffleOrder: true,
+  };
+}
+
+function selectQuestionsForConfig(
+  config: PracticeConfig,
+  wrongIds: string[],
+  forceShuffle = false,
+): DetectiveQuestion[] {
+  const selectedSet = new Set(config.selectedTenses);
+  const wrongSet = new Set(wrongIds);
+  const filtered = detectiveQuestions.filter((q) => {
+    if (config.mistakesOnly && !wrongSet.has(q.id)) return false;
+    if (!selectedSet.has(q.tenseId)) return false;
+    if (config.difficulty !== "mixed" && q.difficulty !== config.difficulty) {
+      return false;
+    }
+    return true;
+  });
+  const ordered =
+    config.shuffleOrder || forceShuffle ? shuffle(filtered) : filtered;
+  return config.roundSize > 0 ? ordered.slice(0, config.roundSize) : ordered;
 }
 
 export function DetectiveSession({
@@ -32,16 +103,14 @@ export function DetectiveSession({
   initialMode = "all",
 }: DetectiveSessionProps) {
   const { recordAttempt, wrongQuestionIds } = useProgress();
-  const validInitialTense =
-    tenseFilter && safeGetTense(tenseFilter) ? tenseFilter : "all";
+  const { playSound, stop: stopSpeech } = useAudio();
 
-  const [selectedTense, setSelectedTense] = useState<string>(validInitialTense);
-  const [practiceMode, setPracticeMode] = useState<"all" | "mistakes">(
-    initialMode,
+  const [phase, setPhase] = useState<"setup" | "playing">("setup");
+  const [activeConfig, setActiveConfig] = useState<PracticeConfig>(() =>
+    buildInitialConfig(tenseFilter, initialMode),
   );
-  const [roundSize, setRoundSize] = useState<number>(0);
-  const [sessionNonce, setSessionNonce] = useState(0);
-  const [overrideIds, setOverrideIds] = useState<string[] | null>(null);
+  const [pool, setPool] = useState<DetectiveQuestion[]>([]);
+  const [roundNonce, setRoundNonce] = useState(0);
 
   const [index, setIndex] = useState(0);
   const [tenseAnswer, setTenseAnswer] = useState("");
@@ -51,29 +120,8 @@ export function DetectiveSession({
   const [results, setResults] = useState<SessionResultItem[]>([]);
   const [finished, setFinished] = useState(false);
 
-  const basePool = useMemo(() => {
-    let items: DetectiveQuestion[] = detectiveQuestions;
-    if (overrideIds && overrideIds.length > 0) {
-      const idSet = new Set(overrideIds);
-      items = items.filter((q) => idSet.has(q.id));
-    } else {
-      if (practiceMode === "mistakes") {
-        const mistakeSet = new Set(wrongQuestionIds.detective);
-        items = items.filter((q) => mistakeSet.has(q.id));
-      }
-      if (selectedTense !== "all") {
-        items = items.filter((q) => q.tenseId === selectedTense);
-      }
-    }
-    return items;
-  }, [overrideIds, practiceMode, selectedTense, wrongQuestionIds.detective]);
-
-  const pool = useMemo(() => {
-    const ordered = sessionNonce > 0 ? shuffle(basePool) : basePool;
-    return roundSize > 0 && !overrideIds ? ordered.slice(0, roundSize) : ordered;
-  }, [basePool, roundSize, sessionNonce, overrideIds]);
-
-  const resetRoundState = useCallback(() => {
+  const resetQuestionState = useCallback(() => {
+    stopSpeech();
     setIndex(0);
     setTenseAnswer("");
     setFormAnswer("");
@@ -81,34 +129,55 @@ export function DetectiveSession({
     setAnswered(false);
     setResults([]);
     setFinished(false);
-  }, []);
+  }, [stopSpeech]);
 
-  const handleFilterTense = (value: string) => {
-    setSelectedTense(value);
-    setOverrideIds(null);
-    resetRoundState();
-  };
+  const startSession = useCallback(
+    (config: PracticeConfig, customPool?: DetectiveQuestion[]) => {
+      const nextPool =
+        customPool ??
+        selectQuestionsForConfig(config, wrongQuestionIds.detective);
+      setActiveConfig(config);
+      setPool(nextPool);
+      setRoundNonce((n) => n + 1);
+      resetQuestionState();
+      setPhase("playing");
+    },
+    [resetQuestionState, wrongQuestionIds.detective],
+  );
 
-  const handleModeChange = (mode: "all" | "mistakes") => {
-    setPracticeMode(mode);
-    setOverrideIds(null);
-    resetRoundState();
-  };
-
-  const handleSizeChange = (size: number) => {
-    setRoundSize(size);
-    setOverrideIds(null);
-    resetRoundState();
-  };
-
-  const handleShuffle = () => {
-    setOverrideIds(null);
-    setSessionNonce((n) => n + 1);
-    resetRoundState();
-  };
+  const handleReturnToSetup = useCallback(() => {
+    stopSpeech();
+    setPhase("setup");
+  }, [stopSpeech]);
 
   const question = pool[index];
   const tense = question ? getTense(question.tenseId) : null;
+
+  const isEasyMode = activeConfig.difficulty === "easy";
+  const isHardMode = activeConfig.difficulty === "hard";
+
+  // Hard mode shows full 12 tenses (or 14 if Passive is included in active pool/config)
+  const hardGroups = useMemo(() => {
+    const includesPassive =
+      activeConfig.selectedTenses.some(
+        (id) => getTense(id).timeGroup === "Passive",
+      ) ||
+      pool.some((q) => getTense(q.tenseId).timeGroup === "Passive");
+    return includesPassive
+      ? tenseTimeGroups
+      : tenseTimeGroups.filter((g) => g !== "Passive");
+  }, [activeConfig.selectedTenses, pool]);
+
+  // Options for Easy (4) and Medium/Mixed (6)
+  const displayedOptions = useMemo<TenseId[]>(() => {
+    if (!question || isHardMode) return [];
+    const targetCount = isEasyMode ? 4 : 6;
+    const sliced = question.tenseOptions.slice(0, targetCount);
+    const ensured = sliced.includes(question.tenseId)
+      ? sliced
+      : [question.tenseId, ...sliced.slice(0, targetCount - 1)];
+    return seededShuffle(ensured, `${question.id}-${roundNonce}-${targetCount}`);
+  }, [question, isEasyMode, isHardMode, roundNonce]);
 
   const isCorrect =
     Boolean(question) &&
@@ -130,6 +199,7 @@ export function DetectiveSession({
       tenseAnswer === question.tenseId &&
       formAnswer === question.correctVerbForm;
     setAnswered(true);
+    playSound(ok ? "correct" : "wrong");
     setResults((prev) => [
       ...prev,
       {
@@ -147,9 +217,18 @@ export function DetectiveSession({
       isCorrect: ok,
       usedHint: hint,
     });
-  }, [question, tenseAnswer, formAnswer, answered, hint, recordAttempt]);
+  }, [
+    question,
+    tenseAnswer,
+    formAnswer,
+    answered,
+    hint,
+    playSound,
+    recordAttempt,
+  ]);
 
   const next = useCallback(() => {
+    stopSpeech();
     if (index + 1 >= pool.length) {
       setFinished(true);
       return;
@@ -159,11 +238,11 @@ export function DetectiveSession({
     setFormAnswer("");
     setHint(false);
     setAnswered(false);
-  }, [index, pool.length]);
+  }, [index, pool.length, stopSpeech]);
 
-  // Keyboard shortcuts: 1-4 for tense options, H for hint, Enter for check/next
+  // Keyboard shortcuts: 1-4 (easy) / 1-6 (medium/mixed) for tense, Q/W/E/R for verb form, H for hint, Enter
   useEffect(() => {
-    if (!question || finished) return;
+    if (phase !== "playing" || !question || finished) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.target instanceof HTMLInputElement ||
@@ -172,7 +251,8 @@ export function DetectiveSession({
       ) {
         return;
       }
-      if (event.key === "h" || event.key === "H") {
+      const lowerKey = event.key.toLowerCase();
+      if (lowerKey === "h") {
         event.preventDefault();
         setHint(true);
       } else if (event.key === "Enter") {
@@ -183,14 +263,45 @@ export function DetectiveSession({
           event.preventDefault();
           check();
         }
-      } else if (!answered && ["1", "2", "3", "4"].includes(event.key)) {
-        const option = question.tenseOptions[Number(event.key) - 1];
+      } else if (
+        !answered &&
+        !isHardMode &&
+        ["1", "2", "3", "4", "5", "6"].includes(event.key)
+      ) {
+        const option = displayedOptions[Number(event.key) - 1];
         if (option) setTenseAnswer(option);
+      } else if (!answered && ["q", "w", "e", "r"].includes(lowerKey)) {
+        const idx = ["q", "w", "e", "r"].indexOf(lowerKey);
+        const form = VERB_FORMS[idx];
+        if (form) setFormAnswer(form);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [question, finished, answered, tenseAnswer, formAnswer, check, next]);
+  }, [
+    phase,
+    question,
+    finished,
+    answered,
+    isHardMode,
+    displayedOptions,
+    tenseAnswer,
+    formAnswer,
+    check,
+    next,
+  ]);
+
+  if (phase === "setup") {
+    return (
+      <PracticeSetup
+        mode="detective"
+        questions={detectiveQuestions}
+        wrongIds={wrongQuestionIds.detective}
+        initialConfig={activeConfig}
+        onStart={(config) => startSession(config)}
+      />
+    );
+  }
 
   const progressPct =
     pool.length > 0
@@ -198,143 +309,77 @@ export function DetectiveSession({
       : 0;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      {/* Filter Toolbar */}
-      <div className="surface-card flex flex-wrap items-center gap-2.5 p-3.5 sm:p-4">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
-          <Filter size={14} /> ตัวกรอง
-        </span>
+    <div className="mx-auto max-w-4xl space-y-4">
+      {/* Active Session Top Bar */}
+      <div className="surface-card flex flex-wrap items-center justify-between gap-2.5 p-3.5 sm:px-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleReturnToSetup}
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-indigo-500/40"
+          >
+            <SlidersHorizontal size={14} />
+            เปลี่ยนการตั้งค่า
+          </button>
 
-        <select
-          aria-label="เลือก Tense ที่ต้องการฝึก"
-          value={selectedTense}
-          onChange={(e) => handleFilterTense(e.target.value)}
-          className="h-9 rounded-xl border border-slate-200 bg-white px-3 py-0 text-xs leading-normal font-bold text-slate-700 focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-        >
-          <option value="all">ทุก Tense ({detectiveQuestions.length} ข้อ)</option>
-          {tenses.map((t) => {
-            const count = detectiveQuestions.filter(
-              (q) => q.tenseId === t.id,
-            ).length;
-            return (
-              <option key={t.id} value={t.id}>
-                {t.name} ({count})
-              </option>
+          <span
+            className={cn(
+              "inline-flex h-8 items-center rounded-xl px-2.5 text-xs font-extrabold",
+              activeConfig.difficulty === "mixed"
+                ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300"
+                : difficultyMeta[activeConfig.difficulty].badgeClass,
+            )}
+          >
+            ระดับ{DIFFICULTY_LABEL[activeConfig.difficulty]}
+          </span>
+
+          <span className="inline-flex h-8 items-center rounded-xl bg-slate-100 px-2.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            {activeConfig.mistakesOnly
+              ? "โหมดทบทวนข้อที่ผิด"
+              : activeConfig.selectedTenses.length === 1
+                ? getTense(activeConfig.selectedTenses[0]).name
+                : `${activeConfig.selectedTenses.length} Tense`}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const reshuffled = selectQuestionsForConfig(
+              activeConfig,
+              wrongQuestionIds.detective,
+              true,
             );
-          })}
-        </select>
-
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
-          <button
-            type="button"
-            onClick={() => handleModeChange("all")}
-            className={cn(
-              "h-8 cursor-pointer rounded-lg px-2.5 text-xs font-bold transition",
-              practiceMode === "all"
-                ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-700 dark:text-indigo-200"
-                : "text-slate-600 dark:text-slate-300",
-            )}
-          >
-            ทั้งหมด
-          </button>
-          <button
-            type="button"
-            onClick={() => handleModeChange("mistakes")}
-            className={cn(
-              "h-8 cursor-pointer rounded-lg px-2.5 text-xs font-bold transition",
-              practiceMode === "mistakes"
-                ? "bg-white text-amber-700 shadow-sm dark:bg-slate-700 dark:text-amber-200"
-                : "text-slate-600 dark:text-slate-300",
-            )}
-          >
-            ข้อที่ผิด ({wrongQuestionIds.detective.length})
-          </button>
-        </div>
-
-        <div className="ml-auto flex items-center gap-2">
-          <div className="hidden items-center gap-1 sm:inline-flex">
-            {ROUND_SIZES.map((size) => (
-              <button
-                key={size}
-                type="button"
-                onClick={() => handleSizeChange(size)}
-                className={cn(
-                  "h-8 cursor-pointer rounded-lg px-2.5 text-xs font-bold transition",
-                  roundSize === size
-                    ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300"
-                    : "text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800",
-                )}
-              >
-                {size === 0 ? "ครบทุกข้อ" : `${size} ข้อ`}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleShuffle}
-            title="สุ่มลำดับโจทย์"
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          >
-            <Shuffle size={14} />
-            <span className="hidden sm:inline">สุ่ม</span>
-          </button>
-        </div>
+            startSession(activeConfig, reshuffled);
+          }}
+          title="สุ่มโจทย์รอบใหม่"
+          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        >
+          <Shuffle size={14} />
+          สุ่มรอบใหม่
+        </button>
       </div>
 
-      {/* Empty State */}
-      {pool.length === 0 ? (
-        <div className="surface-card flex flex-col items-center p-10 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-            <CheckCircle2 size={24} />
-          </div>
-          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-            {practiceMode === "mistakes"
-              ? "ไม่มีข้อที่ตอบผิดค้างอยู่"
-              : "ไม่พบโจทย์สำหรับเงื่อนไขที่เลือก"}
-          </h2>
-          <p className="mt-1 max-w-md text-sm text-slate-500 dark:text-slate-400">
-            {practiceMode === "mistakes"
-              ? "เยี่ยมมาก! ลองสลับกลับไปฝึกโจทย์ทั้งหมด หรือลองโหมดเรียงประโยคดูนะ"
-              : "ลองเปลี่ยนตัวกรอง Tense หรือรีเซ็ตเป็นทั้งหมด"}
-          </p>
-          <div className="mt-5 flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedTense("all");
-                setPracticeMode("all");
-                setOverrideIds(null);
-                resetRoundState();
-              }}
-              className="h-10 cursor-pointer rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white transition hover:bg-indigo-700"
-            >
-              แสดงโจทย์ทั้งหมด
-            </button>
-            <Link
-              href="/builder"
-              className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              ไปโหมดเรียงประโยค
-            </Link>
-          </div>
-        </div>
-      ) : finished ? (
+      {finished ? (
         <SessionSummary
-          title="นักสืบ V2 vs V3"
+          title={`นักสืบ V2/V3 · ระดับ${DIFFICULTY_LABEL[activeConfig.difficulty]}`}
           results={results}
           onRetryAll={() => {
-            setOverrideIds(null);
-            setSessionNonce((n) => n + 1);
-            resetRoundState();
+            const reshuffled = selectQuestionsForConfig(
+              activeConfig,
+              wrongQuestionIds.detective,
+              true,
+            );
+            startSession(activeConfig, reshuffled);
           }}
           onRetryMistakes={() => {
-            const wrongIds = results
-              .filter((r) => !r.isCorrect)
-              .map((r) => r.id);
-            setOverrideIds(wrongIds);
-            resetRoundState();
+            const wrongIdSet = new Set(
+              results.filter((r) => !r.isCorrect).map((r) => r.id),
+            );
+            const wrongPool = pool.filter((q) => wrongIdSet.has(q.id));
+            startSession(activeConfig, wrongPool);
           }}
+          onChangeSettings={handleReturnToSetup}
         />
       ) : (
         question &&
@@ -349,11 +394,27 @@ export function DetectiveSession({
             </div>
 
             <div className="p-5 sm:p-7">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <span className="text-xs font-extrabold tracking-wider text-indigo-600 uppercase dark:text-indigo-400">
-                    ข้อ {index + 1} / {pool.length}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-extrabold tracking-wider text-indigo-600 uppercase dark:text-indigo-400">
+                      ข้อ {index + 1} / {pool.length}
+                    </span>
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[10px] font-extrabold",
+                        difficultyMeta[question.difficulty].badgeClass,
+                      )}
+                    >
+                      {difficultyMeta[question.difficulty].label}
+                    </span>
+                    {isEasyMode && (
+                      <span className="hidden items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700 sm:inline-flex dark:bg-violet-500/20 dark:text-violet-300">
+                        <Sparkles size={10} />
+                        ไฮไลต์คำใบ้อัตโนมัติ
+                      </span>
+                    )}
+                  </div>
                   <h2 className="mt-0.5 text-lg font-extrabold text-slate-900 sm:text-xl dark:text-white">
                     วิเคราะห์รูปกริยาและ Tense
                   </h2>
@@ -375,34 +436,42 @@ export function DetectiveSession({
               </div>
 
               {/* Sentence Box */}
-              <div className="surface-subtle mt-5 flex min-h-[104px] flex-wrap items-center justify-center rounded-2xl p-6 text-center text-2xl leading-relaxed font-extrabold tracking-tight text-slate-900 sm:text-[28px] dark:text-white">
-                {tokens.map((token, i) => {
-                  if (token.kind === "target") {
+              <div className="surface-subtle mt-5 flex min-h-[118px] flex-col items-center justify-center gap-3.5 rounded-2xl p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-center text-center text-2xl leading-relaxed font-extrabold tracking-tight text-slate-900 sm:text-[28px] dark:text-white">
+                  {tokens.map((token, i) => {
+                    if (token.kind === "target") {
+                      return (
+                        <span
+                          key={i}
+                          className="mx-0.5 rounded-lg bg-amber-200/90 px-2 py-0.5 text-amber-900 shadow-sm dark:bg-amber-500/30 dark:text-amber-200"
+                        >
+                          {token.text}
+                        </span>
+                      );
+                    }
+                    if (token.kind === "clue" && (hint || isEasyMode)) {
+                      return (
+                        <span
+                          key={i}
+                          className="mx-0.5 rounded-lg bg-violet-200/90 px-2 py-0.5 text-violet-900 dark:bg-violet-500/30 dark:text-violet-200"
+                        >
+                          {token.text}
+                        </span>
+                      );
+                    }
                     return (
-                      <span
-                        key={i}
-                        className="mx-0.5 rounded-lg bg-amber-200/90 px-2 py-0.5 text-amber-900 shadow-sm dark:bg-amber-500/30 dark:text-amber-200"
-                      >
+                      <span key={i} className="whitespace-pre-wrap">
                         {token.text}
                       </span>
                     );
-                  }
-                  if (token.kind === "clue" && hint) {
-                    return (
-                      <span
-                        key={i}
-                        className="mx-0.5 rounded-lg bg-violet-200/90 px-2 py-0.5 text-violet-900 dark:bg-violet-500/30 dark:text-violet-200"
-                      >
-                        {token.text}
-                      </span>
-                    );
-                  }
-                  return (
-                    <span key={i} className="whitespace-pre-wrap">
-                      {token.text}
-                    </span>
-                  );
-                })}
+                  })}
+                </div>
+                <SpeakButton
+                  id={`detective-${question.id}`}
+                  text={question.sentence}
+                  size="sm"
+                  label="ฟังประโยค"
+                />
               </div>
 
               {hint && (
@@ -414,7 +483,7 @@ export function DetectiveSession({
                       {question.clueWords.join(", ")}
                     </strong>{" "}
                     และดูว่ากริยา <strong>{question.targetVerb}</strong>{" "}
-                    อยู่หลังกริยาช่วยหรืออยู่หลังประธานโดยตรง
+                    อยู่หลังกริยาช่วย (have/has/had/will/V.to be) หรืออยู่หลังประธานโดยตรง
                   </div>
                 </div>
               )}
@@ -424,48 +493,127 @@ export function DetectiveSession({
                 <div>
                   <p className="mb-2.5 text-sm font-bold text-slate-900 dark:text-white">
                     1. ประโยคนี้เป็น Tense แบบไหน?
-                    <span className="ml-2 hidden text-xs font-normal text-slate-400 sm:inline">
-                      (กดปุ่ม 1–4 ได้)
-                    </span>
+                    {!isHardMode ? (
+                      <span className="ml-2 hidden text-xs font-normal text-slate-400 sm:inline">
+                        (กดปุ่ม 1–{displayedOptions.length} ได้)
+                      </span>
+                    ) : (
+                      <span className="ml-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                        (โหมดยาก · เลือกจากครบทุก Tense)
+                      </span>
+                    )}
                   </p>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    {question.tenseOptions.map((id, optIdx) => {
-                      const selected = tenseAnswer === id;
-                      const isRightOption = answered && id === question.tenseId;
-                      const isWrongChoice =
-                        answered && selected && id !== question.tenseId;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          disabled={answered}
-                          onClick={() => setTenseAnswer(id)}
-                          className={cn(
-                            "flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2 text-left text-sm font-bold transition",
-                            !answered &&
-                              !selected &&
-                              "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:border-indigo-500/50",
-                            !answered &&
-                              selected &&
-                              "border-indigo-500 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-500/20 dark:border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-200",
-                            isRightOption &&
-                              "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-500/20 dark:text-emerald-200",
-                            isWrongChoice &&
-                              "border-rose-500 bg-rose-50 text-rose-800 dark:border-rose-400 dark:bg-rose-500/20 dark:text-rose-200",
-                            answered &&
-                              !isRightOption &&
-                              !isWrongChoice &&
-                              "border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500",
-                          )}
-                        >
-                          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[11px] font-extrabold text-slate-500 dark:bg-slate-700 dark:text-slate-300">
-                            {optIdx + 1}
-                          </span>
-                          <span className="truncate">{getTense(id).name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+
+                  {isHardMode ? (
+                    /* Full 12 / 14 Tense Grouped Selector */
+                    <div className="space-y-3">
+                      {hardGroups.map((group) => {
+                        const groupTenses = getTensesByTimeGroup(group);
+                        return (
+                          <div
+                            key={group}
+                            className="surface-subtle rounded-2xl p-3"
+                          >
+                            <div className="mb-2 text-[11px] font-extrabold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                              {timeGroupMeta[group].label} ·{" "}
+                              {timeGroupMeta[group].thaiLabel}
+                            </div>
+                            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                              {groupTenses.map((opt) => {
+                                const selected = tenseAnswer === opt.id;
+                                const isRightOption =
+                                  answered && opt.id === question.tenseId;
+                                const isWrongChoice =
+                                  answered &&
+                                  selected &&
+                                  opt.id !== question.tenseId;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    disabled={answered}
+                                    onClick={() => setTenseAnswer(opt.id)}
+                                    className={cn(
+                                      "flex min-h-[44px] cursor-pointer flex-col justify-center rounded-xl border px-3 py-2 text-left transition",
+                                      !answered &&
+                                        !selected &&
+                                        "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:border-indigo-500/50",
+                                      !answered &&
+                                        selected &&
+                                        "border-indigo-500 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-500/20 dark:border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-200",
+                                      isRightOption &&
+                                        "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-500/20 dark:text-emerald-200",
+                                      isWrongChoice &&
+                                        "border-rose-500 bg-rose-50 text-rose-800 dark:border-rose-400 dark:bg-rose-500/20 dark:text-rose-200",
+                                      answered &&
+                                        !isRightOption &&
+                                        !isWrongChoice &&
+                                        "border-slate-200 bg-slate-50/70 text-slate-400 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-500",
+                                    )}
+                                  >
+                                    <span className="text-xs leading-tight font-extrabold">
+                                      {opt.name}
+                                    </span>
+                                    <span className="mt-0.5 text-[10px] opacity-75">
+                                      {opt.thaiName}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    /* 4 Choices (Easy) or 6 Choices (Medium / Mixed) */
+                    <div
+                      className={cn(
+                        "grid gap-2.5",
+                        displayedOptions.length === 6
+                          ? "sm:grid-cols-2 lg:grid-cols-3"
+                          : "sm:grid-cols-2",
+                      )}
+                    >
+                      {displayedOptions.map((id, optIdx) => {
+                        const selected = tenseAnswer === id;
+                        const isRightOption =
+                          answered && id === question.tenseId;
+                        const isWrongChoice =
+                          answered && selected && id !== question.tenseId;
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            disabled={answered}
+                            onClick={() => setTenseAnswer(id)}
+                            className={cn(
+                              "flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2 text-left text-sm font-bold transition",
+                              !answered &&
+                                !selected &&
+                                "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:border-indigo-500/50",
+                              !answered &&
+                                selected &&
+                                "border-indigo-500 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-500/20 dark:border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-200",
+                              isRightOption &&
+                                "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-500/20 dark:text-emerald-200",
+                              isWrongChoice &&
+                                "border-rose-500 bg-rose-50 text-rose-800 dark:border-rose-400 dark:bg-rose-500/20 dark:text-rose-200",
+                              answered &&
+                                !isRightOption &&
+                                !isWrongChoice &&
+                                "border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500",
+                            )}
+                          >
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[11px] font-extrabold text-slate-500 dark:bg-slate-700 dark:text-slate-300">
+                              {optIdx + 1}
+                            </span>
+                            <span className="truncate">{getTense(id).name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -475,9 +623,12 @@ export function DetectiveSession({
                       {question.targetVerb}
                     </span>{" "}
                     คือรูปใด?
+                    <span className="ml-2 hidden text-xs font-normal text-slate-400 sm:inline">
+                      (กดปุ่ม Q/W/E/R ได้)
+                    </span>
                   </p>
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {VERB_FORMS.map((form) => {
+                    {VERB_FORMS.map((form, formIdx) => {
                       const selected = formAnswer === form;
                       const isRightOption =
                         answered && form === question.correctVerbForm;
@@ -492,7 +643,7 @@ export function DetectiveSession({
                           disabled={answered}
                           onClick={() => setFormAnswer(form)}
                           className={cn(
-                            "h-11 cursor-pointer rounded-xl border text-sm font-extrabold transition",
+                            "relative flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border text-sm font-extrabold transition",
                             !answered &&
                               !selected &&
                               "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:border-indigo-500/50",
@@ -509,7 +660,10 @@ export function DetectiveSession({
                               "border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500",
                           )}
                         >
-                          {form}
+                          <span className="hidden h-5 w-5 items-center justify-center rounded bg-slate-100 text-[10px] font-extrabold text-slate-500 sm:inline-flex dark:bg-slate-700 dark:text-slate-300">
+                            {VERB_FORM_KEYS[formIdx]}
+                          </span>
+                          <span>{form}</span>
                         </button>
                       );
                     })}
@@ -540,7 +694,9 @@ export function DetectiveSession({
                       />
                     )}
                     <strong className="text-base font-extrabold text-slate-900 dark:text-white">
-                      {isCorrect ? "ถูกต้อง! ยอดเยี่ยม" : "ยังไม่ถูก ลองจำสูตรนี้นะ"}
+                      {isCorrect
+                        ? "ถูกต้อง! ยอดเยี่ยม"
+                        : "ยังไม่ถูก ลองจำสูตรนี้นะ"}
                     </strong>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
@@ -571,15 +727,19 @@ export function DetectiveSession({
                 </button>
               )}
 
-              {/* Quick restart link */}
-              <div className="mt-4 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
-                <span>คีย์ลัด: 1–4 เลือก Tense · H ขอคำใบ้ · Enter ไปต่อ</span>
+              {/* Footer Shortcuts */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500">
+                <span>
+                  {isHardMode
+                    ? "คีย์ลัด: Q/W/E/R เลือกรูปกริยา · H คำใบ้ · Enter ไปต่อ"
+                    : `คีย์ลัด: 1–${displayedOptions.length} เลือก Tense · Q/W/E/R เลือกรูปกริยา · H คำใบ้ · Enter ไปต่อ`}
+                </span>
                 <button
                   type="button"
-                  onClick={resetRoundState}
+                  onClick={resetQuestionState}
                   className="inline-flex cursor-pointer items-center gap-1 font-semibold hover:text-indigo-600 dark:hover:text-indigo-400"
                 >
-                  <RotateCcw size={12} /> เริ่มใหม่
+                  <RotateCcw size={12} /> เริ่มรอบนี้ใหม่
                 </button>
               </div>
             </div>

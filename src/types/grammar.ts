@@ -1,14 +1,30 @@
 export type TenseId =
   | "present-simple"
   | "present-continuous"
+  | "present-perfect"
+  | "present-perfect-continuous"
   | "past-simple"
   | "past-continuous"
-  | "present-perfect"
   | "past-perfect"
+  | "past-perfect-continuous"
+  | "future-simple"
+  | "future-continuous"
+  | "future-perfect"
+  | "future-perfect-continuous"
   | "present-simple-passive"
   | "past-simple-passive";
 
-export type TenseCategory = "Simple" | "Continuous" | "Perfect" | "Passive";
+export type TenseTimeGroup = "Present" | "Past" | "Future" | "Passive";
+
+export type TenseCategory =
+  | "Simple"
+  | "Continuous"
+  | "Perfect"
+  | "Perfect Continuous"
+  | "Passive";
+
+export type Difficulty = "easy" | "medium" | "hard";
+export type DifficultyFilter = Difficulty | "mixed";
 
 export type WordRole =
   | "subject"
@@ -28,6 +44,7 @@ export type PracticeMode = "detective" | "builder";
 export interface DetectiveQuestion {
   id: string;
   tenseId: TenseId;
+  difficulty: Difficulty;
   sentence: string;
   targetVerb: string;
   correctVerbForm: VerbForm;
@@ -45,6 +62,7 @@ export interface BuilderBlock {
 export interface BuilderQuestion {
   id: string;
   tenseId: TenseId;
+  difficulty: Difficulty;
   prompt: string;
   blocks: BuilderBlock[];
   answer: string[];

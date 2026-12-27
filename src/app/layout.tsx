@@ -5,6 +5,8 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AuthProvider } from "@/components/AuthProvider";
+import { AudioProvider } from "@/components/AudioProvider";
+import { ProgressProvider } from "@/components/ProgressProvider";
 
 const notoThai = Noto_Sans_Thai({
   variable: "--font-noto-thai",
@@ -28,7 +30,7 @@ export const metadata: Metadata = {
     template: "%s | TenseLab",
   },
   description:
-    "ฝึกแยกความต่าง V2 vs V3 และเรียงโครงสร้างประโยคภาษาอังกฤษ 8 Tense ด้วยบล็อกสีที่เข้าใจง่าย รองรับทั้ง Guest Mode และซิงค์ข้ามอุปกรณ์",
+    "ฝึกแยกความต่าง V2 vs V3 และเรียงโครงสร้างประโยคภาษาอังกฤษครบทั้ง 12 Tense (+ Passive Voice) เลือกระดับความยากได้ รองรับเสียงอ่านและซิงค์ข้ามอุปกรณ์",
   keywords: [
     "TenseLab",
     "ฝึกไวยากรณ์ภาษาอังกฤษ",
@@ -44,13 +46,13 @@ export const metadata: Metadata = {
     siteName: "TenseLab",
     title: "TenseLab - ฝึกไวยากรณ์ภาษาอังกฤษ แม่น V2 vs V3",
     description:
-      "ฝึกแยก V2 vs V3 และเรียงโครงสร้างประโยค 8 Tense ด้วยบล็อกสีที่เข้าใจง่าย",
+      "ฝึกแยก V2 vs V3 และเรียงโครงสร้างประโยคครบ 12 Tense พร้อมเลือกระดับความยากและฟังเสียงอ่านได้",
   },
   twitter: {
     card: "summary_large_image",
     title: "TenseLab - ฝึกไวยากรณ์ภาษาอังกฤษ แม่น V2 vs V3",
     description:
-      "ฝึกแยก V2 vs V3 และเรียงโครงสร้างประโยค 8 Tense ด้วยบล็อกสีที่เข้าใจง่าย",
+      "ฝึกแยก V2 vs V3 และเรียงโครงสร้างประโยคครบ 12 Tense พร้อมเลือกระดับความยากและฟังเสียงอ่านได้",
   },
 };
 
@@ -94,11 +96,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <ThemeProvider>
           <AuthProvider>
-            <Navbar />
-            <main id="main-content" className="w-full flex-1">
-              {children}
-            </main>
-            <Footer />
+            <AudioProvider>
+              <ProgressProvider>
+                <Navbar />
+                <main id="main-content" className="w-full flex-1">
+                  {children}
+                </main>
+                <Footer />
+              </ProgressProvider>
+            </AudioProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

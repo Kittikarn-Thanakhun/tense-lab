@@ -1,10 +1,17 @@
-import { BuilderBlock, BuilderQuestion, TenseId, WordRole } from "@/types/grammar";
+import {
+  BuilderBlock,
+  BuilderQuestion,
+  Difficulty,
+  TenseId,
+  WordRole,
+} from "@/types/grammar";
 
 type TokenSpec = [text: string, role: WordRole];
 
 function makeQuestion(
   id: string,
   tenseId: TenseId,
+  difficulty: Difficulty,
   prompt: string,
   answerSpecs: TokenSpec[],
   distractorSpecs: TokenSpec[],
@@ -16,14 +23,17 @@ function makeQuestion(
     text,
     role,
   }));
-  const distractorBlocks: BuilderBlock[] = distractorSpecs.map(([text, role], index) => ({
-    id: `${id}-d${index}`,
-    text,
-    role,
-  }));
+  const distractorBlocks: BuilderBlock[] = distractorSpecs.map(
+    ([text, role], index) => ({
+      id: `${id}-d${index}`,
+      text,
+      role,
+    }),
+  );
   return {
     id,
     tenseId,
+    difficulty,
     prompt,
     answer: answerSpecs.map(([text]) => text),
     blocks: [...answerBlocks, ...distractorBlocks],
@@ -33,9 +43,11 @@ function makeQuestion(
 }
 
 export const builderQuestions: BuilderQuestion[] = [
+  // === ORIGINAL 24 QUESTIONS (IDs b01–b24 preserved, balanced 1 easy / 1 medium / 1 hard per structure) ===
   makeQuestion(
     "b01",
     "present-simple",
+    "medium",
     "ทอมทำอาหารทุกวัน",
     [
       ["Tom", "subject"],
@@ -53,6 +65,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b02",
     "present-continuous",
+    "easy",
     "เธอกำลังกินอยู่ในขณะนี้",
     [
       ["She", "subject"],
@@ -70,6 +83,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b03",
     "past-simple",
+    "easy",
     "พวกเขาเล่นฟุตบอลเมื่อวาน",
     [
       ["They", "subject"],
@@ -87,6 +101,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b04",
     "past-continuous",
+    "medium",
     "ฉันกำลังอ่านหนังสือตอน 5 โมงเย็น",
     [
       ["I", "subject"],
@@ -106,6 +121,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b05",
     "present-perfect",
+    "medium",
     "เธอทำเค้กเสร็จเรียบร้อยแล้ว",
     [
       ["She", "subject"],
@@ -125,6 +141,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b06",
     "past-perfect",
+    "medium",
     "เขาออกไปแล้วก่อนที่ฉันจะมาถึง",
     [
       ["He", "subject"],
@@ -144,6 +161,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b07",
     "present-simple-passive",
+    "easy",
     "เค้กถูกทำทุกวัน",
     [
       ["The", "object"],
@@ -163,6 +181,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b08",
     "past-simple-passive",
+    "medium",
     "บ้านหลังนั้นถูกสร้างเมื่อปีที่แล้ว",
     [
       ["The", "object"],
@@ -182,6 +201,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b09",
     "present-simple",
+    "easy",
     "พวกเขาเรียนภาษาอังกฤษ",
     [
       ["They", "subject"],
@@ -198,6 +218,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b10",
     "present-continuous",
+    "medium",
     "พวกเขากำลังเรียนอยู่ในตอนนี้",
     [
       ["They", "subject"],
@@ -215,6 +236,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b11",
     "past-simple",
+    "medium",
     "เธอเขียนจดหมายเมื่อวาน",
     [
       ["She", "subject"],
@@ -233,6 +255,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b12",
     "past-continuous",
+    "easy",
     "พวกเขากำลังทำงานตอนเที่ยง",
     [
       ["They", "subject"],
@@ -251,6 +274,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b13",
     "present-perfect",
+    "easy",
     "ฉันเคยดูภาพยนตร์เรื่องนั้นมาก่อน",
     [
       ["I", "subject"],
@@ -270,6 +294,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b14",
     "past-perfect",
+    "hard",
     "พวกเขากินข้าวแล้วก่อนที่งานปาร์ตี้จะเริ่ม",
     [
       ["They", "subject"],
@@ -290,6 +315,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b15",
     "present-simple-passive",
+    "medium",
     "จดหมายถูกส่งทุกวัน",
     [
       ["The", "object"],
@@ -309,6 +335,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b16",
     "past-simple-passive",
+    "easy",
     "ประตูถูกเปิดเมื่อคืนนี้",
     [
       ["The", "object"],
@@ -328,6 +355,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b17",
     "present-simple",
+    "hard",
     "นกบินอยู่บนท้องฟ้า",
     [
       ["Birds", "subject"],
@@ -346,6 +374,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b18",
     "present-continuous",
+    "hard",
     "ฉันกำลังไปโรงเรียนตอนนี้",
     [
       ["I", "subject"],
@@ -365,6 +394,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b19",
     "past-simple",
+    "hard",
     "พวกเราซื้อรถเมื่อปีที่แล้ว",
     [
       ["We", "subject"],
@@ -384,6 +414,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b20",
     "past-continuous",
+    "hard",
     "เธอกำลังฟังเพลงตอนที่พวกเรามาถึง",
     [
       ["She", "subject"],
@@ -403,6 +434,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b21",
     "present-perfect",
+    "hard",
     "พวกเราเพิ่งทำงานเสร็จ",
     [
       ["We", "subject"],
@@ -422,6 +454,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b22",
     "past-perfect",
+    "easy",
     "ฉันทำความสะอาดห้องแล้วก่อนเวลานอน",
     [
       ["I", "subject"],
@@ -442,6 +475,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b23",
     "present-simple-passive",
+    "hard",
     "ดอกกุหลาบถูกปลูกในสวน",
     [
       ["Roses", "subject"],
@@ -461,6 +495,7 @@ export const builderQuestions: BuilderQuestion[] = [
   makeQuestion(
     "b24",
     "past-simple-passive",
+    "hard",
     "ภาพวาดสูญหายเมื่อเดือนที่แล้ว",
     [
       ["The", "object"],
@@ -476,5 +511,405 @@ export const builderQuestions: BuilderQuestion[] = [
     ],
     "อดีตแบบถูกกระทำ: was/were + V3",
     "The painting เป็นเอกพจน์ ใช้ was + lost (V3) คู่กับ last month ใน Past Simple Passive",
+  ),
+
+  // === 18 NEW QUESTIONS FOR THE 6 NEW TENSES (b25–b42, 1 easy / 1 medium / 1 hard each) ===
+  // Present Perfect Continuous
+  makeQuestion(
+    "b25",
+    "present-perfect-continuous",
+    "easy",
+    "เธออ่านหนังสือมาสองชั่วโมงแล้ว",
+    [
+      ["She", "subject"],
+      ["has", "aux"],
+      ["been", "aux"],
+      ["studying", "ving"],
+      ["for", "prep"],
+      ["two", "time"],
+      ["hours", "time"],
+    ],
+    [
+      ["have", "aux"],
+      ["study", "v1"],
+    ],
+    "S + have/has + been + V-ing + for...",
+    "She ใช้ has ตามด้วย been และ studying (V-ing) เพื่อเน้นความต่อเนื่องเป็นเวลา 2 ชั่วโมงจนถึงตอนนี้",
+  ),
+  makeQuestion(
+    "b26",
+    "present-perfect-continuous",
+    "medium",
+    "ฝนตกมาตั้งแต่เช้าแล้ว",
+    [
+      ["It", "subject"],
+      ["has", "aux"],
+      ["been", "aux"],
+      ["raining", "ving"],
+      ["since", "prep"],
+      ["morning", "time"],
+    ],
+    [
+      ["is", "aux"],
+      ["rained", "v3"],
+    ],
+    "It + has + been + V-ing + since...",
+    "ใช้ has been raining คู่กับ since morning เพื่อบอกว่าฝนตกต่อเนื่องมาตั้งแต่เช้าจนถึงตอนนี้",
+  ),
+  makeQuestion(
+    "b27",
+    "present-perfect-continuous",
+    "hard",
+    "พวกเราซ้อมดนตรีมาตลอดทั้งบ่าย",
+    [
+      ["We", "subject"],
+      ["have", "aux"],
+      ["been", "aux"],
+      ["practicing", "ving"],
+      ["music", "object"],
+      ["all", "time"],
+      ["afternoon", "time"],
+    ],
+    [
+      ["has", "aux"],
+      ["practiced", "v3"],
+    ],
+    "We + have + been + V-ing + all afternoon",
+    "We ใช้ have ตามด้วย been + practicing (V-ing) คู่กับ all afternoon ใน Present Perfect Continuous",
+  ),
+
+  // Past Perfect Continuous
+  makeQuestion(
+    "b28",
+    "past-perfect-continuous",
+    "easy",
+    "เขารอมาหนึ่งชั่วโมงแล้วก่อนรถจะมา",
+    [
+      ["He", "subject"],
+      ["had", "aux"],
+      ["been", "aux"],
+      ["waiting", "ving"],
+      ["for", "prep"],
+      ["an", "time"],
+      ["hour", "time"],
+    ],
+    [
+      ["has", "aux"],
+      ["wait", "v1"],
+    ],
+    "S + had + been + V-ing",
+    "ใช้ had + been + waiting เพื่อบอกระยะเวลาที่รอต่อเนื่องในอดีต",
+  ),
+  makeQuestion(
+    "b29",
+    "past-perfect-continuous",
+    "medium",
+    "เธอวิ่งมาตลอดทั้งเช้าก่อนฝนจะตก",
+    [
+      ["She", "subject"],
+      ["had", "aux"],
+      ["been", "aux"],
+      ["running", "ving"],
+      ["before", "prep"],
+      ["it", "subject"],
+      ["rained", "v2"],
+    ],
+    [
+      ["was", "aux"],
+      ["run", "v1"],
+    ],
+    "had + been + V-ing คู่กับ before + V2",
+    "had been running แสดงกิจกรรมที่ทำต่อเนื่องมาก่อนอีกเหตุการณ์ในอดีต (it rained)",
+  ),
+  makeQuestion(
+    "b30",
+    "past-perfect-continuous",
+    "hard",
+    "พวกเขาทำงานที่นั่นมาห้าปีก่อนจะย้ายออก",
+    [
+      ["They", "subject"],
+      ["had", "aux"],
+      ["been", "aux"],
+      ["working", "ving"],
+      ["there", "object"],
+      ["for", "prep"],
+      ["five", "time"],
+      ["years", "time"],
+    ],
+    [
+      ["have", "aux"],
+      ["worked", "v3"],
+    ],
+    "S + had + been + V-ing + for + ระยะเวลา",
+    "had been working เน้นช่วงเวลาที่ทำงานสะสมมา 5 ปีก่อนจุดหนึ่งในอดีต",
+  ),
+
+  // Future Simple
+  makeQuestion(
+    "b31",
+    "future-simple",
+    "easy",
+    "เธอจะโทรหาคุณพรุ่งนี้",
+    [
+      ["She", "subject"],
+      ["will", "aux"],
+      ["call", "v1"],
+      ["you", "object"],
+      ["tomorrow", "time"],
+    ],
+    [
+      ["calls", "v1"],
+      ["called", "v2"],
+    ],
+    "S + will + V1 (รูปเดิมไม่เติม s)",
+    "หลัง will ต้องใช้ V1 รูปเดิม (call) เสมอแม้ประธานจะเป็น She",
+  ),
+  makeQuestion(
+    "b32",
+    "future-simple",
+    "medium",
+    "พวกเราจะไปเที่ยวทะเลสัปดาห์หน้า",
+    [
+      ["We", "subject"],
+      ["will", "aux"],
+      ["visit", "v1"],
+      ["the", "object"],
+      ["beach", "object"],
+      ["next", "time"],
+      ["week", "time"],
+    ],
+    [
+      ["visited", "v2"],
+      ["visiting", "ving"],
+    ],
+    "S + will + V1 + next week",
+    "next week ชี้อนาคต ใช้ will + visit (V1) ใน Future Simple",
+  ),
+  makeQuestion(
+    "b33",
+    "future-simple",
+    "hard",
+    "ทีมของเราจะชนะการแข่งขันเร็วๆ นี้",
+    [
+      ["Our", "subject"],
+      ["team", "subject"],
+      ["will", "aux"],
+      ["win", "v1"],
+      ["the", "object"],
+      ["match", "object"],
+      ["soon", "time"],
+    ],
+    [
+      ["won", "v2"],
+      ["wins", "v1"],
+    ],
+    "S + will + V1 + soon",
+    "ใช้ will + win (V1) สำหรับการคาดการณ์เหตุการณ์ที่จะเกิดเร็วๆ นี้",
+  ),
+
+  // Future Continuous
+  makeQuestion(
+    "b34",
+    "future-continuous",
+    "easy",
+    "ฉันจะกำลังอ่านหนังสือตอนสองทุ่มคืนนี้",
+    [
+      ["I", "subject"],
+      ["will", "aux"],
+      ["be", "aux"],
+      ["studying", "ving"],
+      ["at", "prep"],
+      ["8", "time"],
+      ["pm", "time"],
+    ],
+    [
+      ["am", "aux"],
+      ["study", "v1"],
+    ],
+    "S + will + be + V-ing",
+    "will + be + studying บอกเหตุการณ์ที่จะกำลังดำเนินอยู่ ณ จุดเวลาในอนาคต",
+  ),
+  makeQuestion(
+    "b35",
+    "future-continuous",
+    "medium",
+    "พวกเขากำลังจะบินไปญี่ปุ่นพรุ่งนี้",
+    [
+      ["They", "subject"],
+      ["will", "aux"],
+      ["be", "aux"],
+      ["flying", "ving"],
+      ["to", "prep"],
+      ["Japan", "object"],
+      ["tomorrow", "time"],
+    ],
+    [
+      ["fly", "v1"],
+      ["are", "aux"],
+    ],
+    "S + will + be + V-ing + tomorrow",
+    "will be flying แสดงการเดินทางที่จะกำลังเกิดขึ้นในช่วงเวลาหนึ่งของวันพรุ่งนี้",
+  ),
+  makeQuestion(
+    "b36",
+    "future-continuous",
+    "hard",
+    "เชฟจะกำลังเตรียมอาหารกลางวันตอนเที่ยง",
+    [
+      ["The", "object"],
+      ["chef", "subject"],
+      ["will", "aux"],
+      ["be", "aux"],
+      ["preparing", "ving"],
+      ["lunch", "object"],
+      ["at", "prep"],
+      ["noon", "time"],
+    ],
+    [
+      ["prepare", "v1"],
+      ["been", "aux"],
+    ],
+    "S + will + be + V-ing + at noon",
+    "ใช้ will + be + preparing (ไม่ใช่ been) สำหรับ Future Continuous",
+  ),
+
+  // Future Perfect
+  makeQuestion(
+    "b37",
+    "future-perfect",
+    "easy",
+    "เธอจะทำรายงานเสร็จภายในวันศุกร์",
+    [
+      ["She", "subject"],
+      ["will", "aux"],
+      ["have", "aux"],
+      ["finished", "v3"],
+      ["the", "object"],
+      ["report", "object"],
+      ["by", "prep"],
+      ["Friday", "time"],
+    ],
+    [
+      ["has", "aux"],
+      ["finish", "v1"],
+    ],
+    "S + will + have + V3 + by...",
+    "หลัง will ใช้ have เสมอ (ไม่ใช้ has) ตามด้วย finished (V3) ใน Future Perfect",
+  ),
+  makeQuestion(
+    "b38",
+    "future-perfect",
+    "medium",
+    "พวกเราจะสร้างสะพานเสร็จก่อนปีหน้า",
+    [
+      ["We", "subject"],
+      ["will", "aux"],
+      ["have", "aux"],
+      ["built", "v3"],
+      ["the", "object"],
+      ["bridge", "object"],
+      ["by", "prep"],
+      ["next", "time"],
+      ["year", "time"],
+    ],
+    [
+      ["build", "v1"],
+      ["had", "aux"],
+    ],
+    "S + will + have + V3 + by next year",
+    "will + have + built (V3) บอกสิ่งที่จะสร้างเสร็จสมบูรณ์ก่อนถึงปีหน้า",
+  ),
+  makeQuestion(
+    "b39",
+    "future-perfect",
+    "hard",
+    "เขาจะอ่านหนังสือเล่มนี้จบภายในคืนนี้",
+    [
+      ["He", "subject"],
+      ["will", "aux"],
+      ["have", "aux"],
+      ["read", "v3"],
+      ["this", "object"],
+      ["book", "object"],
+      ["by", "prep"],
+      ["tonight", "time"],
+    ],
+    [
+      ["has", "aux"],
+      ["reading", "ving"],
+    ],
+    "S + will + have + V3 + by tonight",
+    "He ใช้ will + have + read (V3) ไม่ใช่ will has และ by tonight ชี้ความสำเร็จก่อนถึงคืนนี้",
+  ),
+
+  // Future Perfect Continuous
+  makeQuestion(
+    "b40",
+    "future-perfect-continuous",
+    "easy",
+    "ฉันจะทำงานที่นี่ครบห้าปี",
+    [
+      ["I", "subject"],
+      ["will", "aux"],
+      ["have", "aux"],
+      ["been", "aux"],
+      ["working", "ving"],
+      ["here", "object"],
+      ["for", "prep"],
+      ["five", "time"],
+      ["years", "time"],
+    ],
+    [
+      ["work", "v1"],
+      ["be", "aux"],
+    ],
+    "S + will + have + been + V-ing",
+    "เรียงกริยาช่วย will + have + been แล้วตามด้วย working (V-ing) สำหรับ Future Perfect Continuous",
+  ),
+  makeQuestion(
+    "b41",
+    "future-perfect-continuous",
+    "medium",
+    "เธอจะขับรถต่อเนื่องครบสามชั่วโมง",
+    [
+      ["She", "subject"],
+      ["will", "aux"],
+      ["have", "aux"],
+      ["been", "aux"],
+      ["driving", "ving"],
+      ["for", "prep"],
+      ["three", "time"],
+      ["hours", "time"],
+    ],
+    [
+      ["has", "aux"],
+      ["driven", "v3"],
+    ],
+    "S + will + have + been + V-ing (ใช้ have เสมอหลัง will)",
+    "แม้ประธานเป็น She แต่หลัง will ต้องใช้ have + been + driving (V-ing)",
+  ),
+  makeQuestion(
+    "b42",
+    "future-perfect-continuous",
+    "hard",
+    "พวกเราจะเรียนภาษาอังกฤษมาครบสองปีภายในเดือนมิถุนายน",
+    [
+      ["We", "subject"],
+      ["will", "aux"],
+      ["have", "aux"],
+      ["been", "aux"],
+      ["learning", "ving"],
+      ["for", "prep"],
+      ["two", "time"],
+      ["years", "time"],
+      ["by", "prep"],
+      ["June", "time"],
+    ],
+    [
+      ["learned", "v3"],
+      ["be", "aux"],
+    ],
+    "S + will + have + been + V-ing + for... + by...",
+    "มีครบทั้งระยะเวลา (for two years) และจุดเวลาในอนาคต (by June) จึงใช้ will have been learning",
   ),
 ];
