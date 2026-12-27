@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertCircle, Blocks, Lightbulb, Search } from "lucide-react";
+import { AlertCircle, ChevronDown, Lightbulb } from "lucide-react";
 import {
   roleMeta,
   tenseTimeGroups,
@@ -27,84 +27,104 @@ const legendRoles: WordRole[] = [
   "prep",
 ];
 
-type GuideFilter = "All" | "Standard12" | TenseTimeGroup;
+type GuideFilter = TenseTimeGroup | "All";
 
 export function GuideContent() {
-  const [filter, setFilter] = useState<GuideFilter>("Standard12");
+  const [filter, setFilter] = useState<GuideFilter>("Present");
+  const [showLegend, setShowLegend] = useState(false);
 
   const visibleTenses =
     filter === "All"
       ? tenses
-      : filter === "Standard12"
-        ? tenses.filter((item) => item.timeGroup !== "Passive")
-        : tenses.filter((item) => item.timeGroup === filter);
+      : tenses.filter((item) => item.timeGroup === filter);
 
   const tabs: { id: GuideFilter; label: string }[] = [
-    { id: "Standard12", label: "12 Tenses หลัก (12)" },
-    { id: "All", label: `ทั้งหมด (+Passive) (${tenses.length})` },
     ...tenseTimeGroups.map((group) => ({
       id: group as GuideFilter,
-      label: `${timeGroupMeta[group].label} (${tenses.filter((t) => t.timeGroup === group).length})`,
+      label: timeGroupMeta[group].label,
     })),
+    { id: "All", label: `ทั้งหมด (${tenses.length})` },
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
+    <div className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
       <div className="mb-6">
-        <span className="text-xs font-extrabold tracking-widest text-indigo-600 uppercase dark:text-indigo-400">
-          Grammar Reference · 12 Tenses + Passive
-        </span>
-        <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
-          สรุปสูตรโครงสร้าง 12 Tense
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+          สรุปสูตร 12 Tenses
         </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-          ครบทั้ง Present, Past, Future (12 Tenses มาตรฐาน) พร้อม Passive Voice
-          อีก 2 รูปเสริม กดฟังเสียงอ่านประโยคตัวอย่างและกดลัดเข้าฝึกเฉพาะ Tense
-          ที่ยังไม่แม่นได้ทันที
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          โครงสร้างสี ตัวอย่างพร้อมเสียงอ่าน และคำบอกเวลาแยกตามหมวดเวลา (รวม Passive Voice)
         </p>
       </div>
 
-      {/* Color Role Guide */}
-      <section className="surface-card mb-6 p-4 sm:p-5">
-        <div className="mb-2.5 text-xs font-extrabold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-          ความหมายของสีแต่ละบล็อกคำ
+      {/* Filter Bar + Collapsible Color Legend Toggle */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+          role="tablist"
+          aria-label="กรองตามหมวดเวลา"
+        >
+          {tabs.map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(tab.id)}
+                className={cn(
+                  "h-8 cursor-pointer rounded-lg px-3 text-xs font-bold transition",
+                  active
+                    ? "bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white",
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
-        <div className="flex flex-wrap gap-2">
-          {legendRoles.map((role) => (
-            <div
-              key={role}
-              className="surface-subtle inline-flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs"
-            >
-              <WordChip text={roleMeta[role].shortLabel} role={role} size="sm" />
-              <span className="hidden text-slate-600 sm:inline dark:text-slate-300">
-                {roleMeta[role].description}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
 
-      {/* Time Group Filter Tabs */}
-      <div className="mb-6 flex flex-wrap gap-2">
-        {tabs.map((tab) => {
-          const active = filter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id)}
-              className={cn(
-                "h-9 cursor-pointer rounded-xl border px-3.5 text-xs font-bold transition",
-                active
-                  ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
-                  : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-indigo-500/40",
-              )}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+        <button
+          type="button"
+          aria-expanded={showLegend}
+          onClick={() => setShowLegend((v) => !v)}
+          className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+        >
+          <span>ความหมายของสี</span>
+          <ChevronDown
+            size={14}
+            className={cn(
+              "transition-transform duration-200",
+              showLegend && "rotate-180",
+            )}
+          />
+        </button>
       </div>
+
+      {/* Collapsible Color Role Guide */}
+      {showLegend && (
+        <section className="surface-card animate-fade-in-up mb-5 p-4">
+          <div className="flex flex-wrap gap-2">
+            {legendRoles.map((role) => (
+              <div
+                key={role}
+                className="inline-flex items-center gap-1.5 text-xs"
+              >
+                <WordChip
+                  text={roleMeta[role].shortLabel}
+                  role={role}
+                  size="sm"
+                />
+                <span className="text-slate-500 dark:text-slate-400">
+                  {roleMeta[role].description}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Tense Cards */}
       <div className="grid gap-4 md:grid-cols-2">
@@ -115,41 +135,32 @@ export function GuideContent() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="font-display text-xl font-extrabold text-slate-900 dark:text-white">
+                <h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
                   {tense.name}
                 </h2>
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {tense.thaiName}
                 </p>
               </div>
-              <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-                <span
-                  className={cn(
-                    "rounded-full px-2.5 py-0.5 text-[10px] font-extrabold",
-                    timeGroupMeta[tense.timeGroup].badgeClass,
-                  )}
-                >
+              {filter === "All" && (
+                <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">
                   {timeGroupMeta[tense.timeGroup].label}
                 </span>
-                {tense.category !== "Passive" && (
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                    {tense.category}
-                  </span>
-                )}
-              </div>
+              )}
             </div>
 
-            <div className="mt-4">
-              <FormulaBadge tense={tense} />
+            <div className="mt-3.5">
+              <FormulaBadge tense={tense} compact />
             </div>
 
-            <p className="mt-4 text-sm leading-relaxed font-medium text-slate-700 dark:text-slate-200">
+            <p className="mt-3.5 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
               {tense.shortRule}
             </p>
 
-            <div className="surface-subtle mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl p-3.5">
+            {/* Example Box */}
+            <div className="surface-subtle mt-3 flex items-center justify-between gap-3 rounded-xl px-3.5 py-3">
               <div className="min-w-0">
-                <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
                   “{tense.example}”
                 </div>
                 <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -159,50 +170,54 @@ export function GuideContent() {
               <SpeakButton
                 id={`guide-${tense.id}`}
                 text={tense.example}
+                showSlow={false}
                 size="sm"
               />
             </div>
 
-            <div className="mt-3 space-y-2 text-xs leading-relaxed">
+            {/* Concise Notes */}
+            <div className="mt-3.5 space-y-1.5 text-xs leading-relaxed">
               <div className="flex items-start gap-2 text-slate-600 dark:text-slate-300">
                 <Lightbulb
-                  size={14}
+                  size={13}
                   className="mt-0.5 shrink-0 text-amber-500"
                 />
                 <span>{tense.usageTip}</span>
               </div>
-              <div className="flex items-start gap-2 text-rose-600 dark:text-rose-300">
-                <AlertCircle size={14} className="mt-0.5 shrink-0" />
+              <div className="flex items-start gap-2 text-rose-600/90 dark:text-rose-300/90">
+                <AlertCircle size={13} className="mt-0.5 shrink-0" />
                 <span>{tense.commonMistake}</span>
               </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {tense.signalWords.map((word) => (
-                <span
-                  key={word}
-                  className="rounded-lg bg-violet-50 px-2 py-0.5 text-[11px] font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300"
-                >
-                  {word}
-                </span>
-              ))}
-            </div>
+            {/* Signal Words as Clean Inline Text */}
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              <span className="font-semibold text-slate-600 dark:text-slate-300">
+                คำบอกเวลา:{" "}
+              </span>
+              {tense.signalWords.join(", ")}
+            </p>
 
-            <div className="mt-5 flex gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-              <Link
-                href={`/detective?tense=${tense.id}`}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-50 text-xs font-bold text-amber-700 transition hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
-              >
-                <Search size={13} />
-                ฝึกนักสืบ
-              </Link>
-              <Link
-                href={`/builder?tense=${tense.id}`}
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-50 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
-              >
-                <Blocks size={13} />
-                ฝึกเรียงประโยค
-              </Link>
+            {/* Clean Inline Practice Links */}
+            <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-3.5 text-xs dark:border-slate-800">
+              <span className="text-slate-400 dark:text-slate-500">
+                ฝึก Tense นี้
+              </span>
+              <div className="flex items-center gap-3 font-bold">
+                <Link
+                  href={`/detective?tense=${tense.id}`}
+                  className="text-indigo-600 transition hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
+                >
+                  นักสืบ
+                </Link>
+                <span className="text-slate-300 dark:text-slate-700">·</span>
+                <Link
+                  href={`/builder?tense=${tense.id}`}
+                  className="text-indigo-600 transition hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
+                >
+                  เรียงประโยค →
+                </Link>
+              </div>
             </div>
           </article>
         ))}

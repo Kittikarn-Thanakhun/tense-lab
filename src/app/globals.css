@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg: #f6f8fc;
+  --bg: #f8fafc;
   --surface: #ffffff;
   --surface-subtle: #f1f5f9;
   --border: #e2e8f0;
@@ -56,25 +56,25 @@ body {
 
 /* Word Role Color Tokens (Light + Dark mode AA contrast) */
 .chip-subject {
-  @apply bg-blue-100 text-blue-700 border border-blue-200/80 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-400/30;
+  @apply bg-blue-50 text-blue-700 border border-blue-200/70 dark:bg-blue-500/15 dark:text-blue-200 dark:border-blue-400/25;
 }
 .chip-aux {
-  @apply bg-violet-100 text-violet-700 border border-violet-200/80 dark:bg-violet-500/20 dark:text-violet-200 dark:border-violet-400/30;
+  @apply bg-violet-50 text-violet-700 border border-violet-200/70 dark:bg-violet-500/15 dark:text-violet-200 dark:border-violet-400/25;
 }
 .chip-v1,
 .chip-ving {
-  @apply bg-teal-100 text-teal-700 border border-teal-200/80 dark:bg-teal-500/20 dark:text-teal-200 dark:border-teal-400/30;
+  @apply bg-teal-50 text-teal-700 border border-teal-200/70 dark:bg-teal-500/15 dark:text-teal-200 dark:border-teal-400/25;
 }
 .chip-v2 {
-  @apply bg-amber-100 text-amber-800 border border-amber-200/80 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-400/30;
+  @apply bg-amber-50 text-amber-800 border border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-200 dark:border-amber-400/25;
 }
 .chip-v3 {
-  @apply bg-emerald-100 text-emerald-800 border border-emerald-200/80 dark:bg-emerald-500/20 dark:text-emerald-200 dark:border-emerald-400/30;
+  @apply bg-emerald-50 text-emerald-800 border border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-400/25;
 }
 .chip-object,
 .chip-time,
 .chip-prep {
-  @apply bg-slate-200/80 text-slate-700 border border-slate-300/70 dark:bg-slate-700/60 dark:text-slate-200 dark:border-slate-600/70;
+  @apply bg-slate-100 text-slate-700 border border-slate-200/80 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700;
 }
 
 /* Subtle dot colors for legends */
@@ -89,55 +89,24 @@ body {
 .surface-card {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  @apply rounded-2xl shadow-sm transition-colors duration-200;
+  @apply rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors duration-200;
 }
 
 .surface-subtle {
   background-color: var(--surface-subtle);
-  border: 1px solid var(--border);
-}
-
-/* Modern EdTech Decorative Surfaces */
-.bg-dot-grid {
-  background-image: radial-gradient(
-    rgba(99, 102, 241, 0.14) 1px,
-    transparent 1px
-  );
-  background-size: 20px 20px;
-}
-
-.dark .bg-dot-grid {
-  background-image: radial-gradient(
-    rgba(129, 140, 248, 0.14) 1px,
-    transparent 1px
-  );
-}
-
-.bg-hero-mesh {
-  background-image:
-    radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.16) 0px, transparent 52%),
-    radial-gradient(at 100% 10%, rgba(20, 184, 166, 0.15) 0px, transparent 48%),
-    radial-gradient(at 55% 100%, rgba(168, 85, 247, 0.12) 0px, transparent 52%);
-}
-
-.dark .bg-hero-mesh {
-  background-image:
-    radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.24) 0px, transparent 52%),
-    radial-gradient(at 100% 10%, rgba(20, 184, 166, 0.16) 0px, transparent 48%),
-    radial-gradient(at 55% 100%, rgba(139, 92, 246, 0.16) 0px, transparent 52%);
 }
 
 .interactive-card {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  @apply rounded-2xl shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md;
+  @apply rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md;
 }
 
 /* Smooth Animations */
 @keyframes fade-in-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -148,7 +117,7 @@ body {
 @keyframes pop-in {
   0% {
     opacity: 0;
-    transform: scale(0.94);
+    transform: scale(0.96);
   }
   100% {
     opacity: 1;
@@ -156,26 +125,12 @@ body {
   }
 }
 
-@keyframes float-gentle {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
 .animate-fade-in-up {
-  animation: fade-in-up 0.28s ease-out both;
+  animation: fade-in-up 0.24s ease-out both;
 }
 
 .animate-pop-in {
-  animation: pop-in 0.18s ease-out both;
-}
-
-.animate-float-gentle {
-  animation: float-gentle 4.5s ease-in-out infinite;
+  animation: pop-in 0.16s ease-out both;
 }
 
 /* Focus ring consistency */
@@ -186,8 +141,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in-up,
-  .animate-pop-in,
-  .animate-float-gentle {
+  .animate-pop-in {
     animation: none;
   }
   html,
